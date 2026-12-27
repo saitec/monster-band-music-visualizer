@@ -15,6 +15,18 @@ export function findTempo(onset){
  }
  return {bpm:best,strength:x}
 }
+// Best rigid grid near a tempo. One fit over the whole song cannot slip by
+// half a beat when off-beat hats arrive partway through.
+function rigidGrid(x,period){
+ const n=x.length,count=floor(n/period),step=1/max(8,count)
+ let best={score:-1}
+ for(let p=period*.97;p<=period*1.03;p+=step)for(let phase=0;phase<p;phase++){
+  let sum=0,k=0
+  for(let t=phase;t<n;t+=p){sum+=x[round(t)]||0;k++}
+  if(sum/k>best.score)best={score:sum/k,period:p,phase}
+ }
+ return best
+}
 // Dynamic programming beat tracker (Ellis 2007). Then fit the grid, keeping
 // slow drift from live playing while removing jitter between single beats.
 export function trackBeats(onset,duration,flux){
@@ -39,6 +51,11 @@ export function trackBeats(onset,duration,flux){
   for(let t=0;t<duration;t+=60/bpm)beats.push(t)
  }
  // Trimmed least squares line. A steady track uses the line itself.
+ const rigid=rigidGrid(x,period),path=beats.reduce((s,t)=>s+(x[round(t*hopRate)]||0),0)/beats.length
+ if(rigid.score>.72*path){
+  beats.length=0
+  for(let t=rigid.phase;t<n;t+=rigid.period)beats.push(t/hopRate)
+ }
  const m=beats.length
  let use=beats.map((_,i)=>i),a=0,b=60/bpm
  for(let pass=0;pass<5;pass++){

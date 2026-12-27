@@ -1,5 +1,6 @@
 // The analyser has to play any recording. Check it on a synthetic groove with
 // known timing, then run the show's own limits over the result.
+import {testSong} from './site.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
@@ -60,6 +61,12 @@ for(const bpm of [84,100,124,140]){
  const full=track.sections.length;assert.ok(full>1&&track.moments.chorus.length,'No contrast found')
  check(track,bpm+' BPM');assert.notDeepEqual(recut(2).cuts,track.cuts)
  console.log(bpm,'BPM read as',track.tempo.toFixed(2)+',',found+'/48 kicks,',track.cuts.length,'shots,',track.sections.map(s=>s[1]).join(', '))
+}
+// Off-beat hats that arrive halfway must not pull the tempo.
+{
+ const wav=testSong(120).buffer,x=Float32Array.from({length:wav.length-44},(_,i)=>wav.readInt16LE(44+(i>>1)*2)/32768)
+ const {track}=await analyse(x,x,44100,'Late hats'),phase=track.beat(12)
+ assert.ok(Math.abs(track.tempo-120)<.3,'Late hats read as '+track.tempo);assert.ok(Math.abs(phase-Math.round(phase))<.12)
 }
 // Awkward input: nearly silent, a held tone, very short, white noise.
 const plain=(seconds,fn)=>{const x=Float32Array.from({length:seconds*rate},(_,i)=>fn(i/rate));return [x,x]}

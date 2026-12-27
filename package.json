@@ -1,5 +1,5 @@
 {
-  "name": "dayglow",
+  "name": "monster-band-music-visualizer",
   "version": "1.0.0",
   "scripts": {
     "dev": "vite",
@@ -7,9 +7,11 @@
     "build": "vite build",
     "preview": "vite preview",
     "portable": "npm run build && node studio/portable.mjs",
-    "bake": "node studio/bake.mjs && node studio/song-bake.mjs && node studio/camera.mjs"
+    "bake": "node studio/bake.mjs && node studio/song-bake.mjs && node studio/camera.mjs",
+    "check": "npm run build && node studio/check-site.mjs",
+    "screenshots": "npm run build && node studio/screenshots.mjs"
   },
-  "description": "Dayglow • a rigged, playable Three.js WebGPU band",
+  "description": "Upload a song and a fuzzy monster band plays it, then save the show as a video",
   "dependencies": {
     "@mediabunny/aac-encoder": "^1.66.8",
     "mediabunny": "^1.66.8",
@@ -17,5 +19,8 @@
     "vite": "^7.3.8"
   },
   "type": "module",
-  "license": "UNLICENSED"
+  "license": "UNLICENSED",
+  "devDependencies": {
+    "playwright": "^1.63.0"
+  }
 }
