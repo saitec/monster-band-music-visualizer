@@ -6,6 +6,7 @@ import {finishPiano} from './piano.js'
 import {entrance} from './entrance.js'
 import {recording} from './recording.js'
 import { controls } from './controls.js'
+import {maker} from './maker.js'
 import { performanceRig } from './performance.js'
 import * as T from 'three/webgpu'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
@@ -33,8 +34,16 @@ console.log('WebGPU backend',renderer.backend.isWebGPUBackend)
 const scene=new T.Scene(),cam=new T.OrthographicCamera(-512,512,512,-512,2,9200)
 const view={mode:-1,cut:0}
 let budget
+// Show the shape of the finished video, fitted inside the window.
+let shape=null,held=false
 function resize(){
- const w=innerWidth,h=innerHeight,ratio=w/h
+ const style=renderer.domElement.style,ratio=shape?shape[0]/shape[1]:innerWidth/innerHeight
+ if(shape){
+  const w=Math.min(innerWidth,innerHeight*ratio),h=w/ratio
+  Object.assign(style,{width:w+'px',height:h+'px',position:'absolute',left:(innerWidth-w)/2+'px',top:(innerHeight-h)/2+'px'})
+ }else Object.assign(style,{width:'',height:'',position:'',left:'',top:''})
+ // Tall frames have room above and below. Move in on the players.
+ view.close=ratio<.9?1.2:1
  const s=512*Math.max(1,1/ratio)
  cam.top=s;cam.bottom=-s;cam.left=-s*ratio;cam.right=s*ratio
  cam.updateProjectionMatrix()
@@ -150,7 +159,7 @@ function renderAt(seconds,dt=0,captureFps=0,live=false){
  view.waiting=waiting
  motion.aim(dt)
  reactions.advance(dt)
- view.cut=compose(cam,get,seconds,mode,motion.pan.x,motion.pan.y,captureFps)
+ view.cut=compose(cam,get,seconds,mode,captureFps?0:motion.pan.x,captureFps?0:motion.pan.y,captureFps,view.close)
  // Ease into playback without delaying the audio or softening the next cut.
  if(entryCut===null)entryCut=view.cut
  const settle=live?T.MathUtils.smoothstep(elapsed,0,waiting?.42:.43):1
@@ -195,6 +204,7 @@ let lastStamp=-Infinity
 renderer.setAnimationLoop(stamp=>{
  if(stamp>lastStamp&&stamp-lastStamp<9.5)return
  lastStamp=stamp
+ if(held)return
  const now=performance.now()
  if(transport.demo&&transport.playing)transport.beat+=Math.min(60,now-last)*transport.bpm/60000
  const gap=now-last,dt=Math.min(.05,gap/1000)
@@ -208,5 +218,18 @@ renderer.setAnimationLoop(stamp=>{
   console.log('READY')
  }
 })
-window.stage={quality,opening,renderAt,rig,transport,scene,get,cam,renderer,pipe,view,glow,motion,stageFX}
+// The exporter steps the show itself, frame by frame.
+const capture={
+ canvas:renderer.domElement,
+ shape(size){shape=size;resize()},
+ hold(on){held=on;last=performance.now()},
+ begin(w,h){
+  renderer.domElement.dispatchEvent(new PointerEvent('pointerleave'))
+  budget.capture(w,h)
+ },
+ frame(t,fps){renderAt(t,1/fps,fps);return view.cut},
+ end:resize
+}
+const studio=transport.demo?null:maker({capture,transport,view,params})
+window.stage={capture,studio,quality,opening,renderAt,rig,transport,scene,get,cam,renderer,pipe,view,glow,motion,stageFX}
 

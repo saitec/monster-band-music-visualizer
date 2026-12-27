@@ -1,5 +1,5 @@
 import {unpack} from './embedded.js'
-import {duration,tempo,sections} from './song.js'
+import {duration,tempo,sections,track,onSong} from './song.js'
 const $=id=>document.getElementById(id)
 const stamp=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
 // Keep the fixed-length PCM master for desktop playback and frame captures.
@@ -10,16 +10,20 @@ async function masterURL(embedded){
  if(mobile&&!embedded)return './zoomba.mp3'
  const bytes=embedded?unpack(embedded):await (await fetch('./zoomba.mp3')).arrayBuffer()
  if(mobile)return URL.createObjectURL(new Blob([bytes],{type:'audio/mpeg'}))
- const rate=48000
- const ctx=new OfflineAudioContext(2,1,rate)
- const pcm=await ctx.decodeAudioData(bytes)
+ return waveURL(await decode(bytes),duration)
+}
+const rate=48000
+export const decode=bytes=>new OfflineAudioContext(2,1,rate).decodeAudioData(bytes)
+export const channels=pcm=>[pcm.getChannelData(0),pcm.getChannelData(pcm.numberOfChannels>1?1:0)]
+// Plain PCM keeps the media clock and the analysed samples on the same zero.
+export function waveURL(pcm,duration=pcm.duration){
  const frames=Math.min(pcm.length,Math.round(duration*rate)),size=frames*4
  const wav=new ArrayBuffer(44+size),v=new DataView(wav)
  const tag=(at,s)=>[...s].forEach((ch,i)=>v.setUint8(at+i,ch.charCodeAt(0)))
  const u32=(at,n)=>v.setUint32(at,n,true),u16=(at,n)=>v.setUint16(at,n,true)
  tag(0,'RIFF');u32(4,size+36);tag(8,'WAVEfmt ');u32(16,16);u16(20,1);u16(22,2)
  u32(24,rate);u32(28,4*rate);u16(32,4);u16(34,16);tag(36,'data');u32(40,size)
- const left=pcm.getChannelData(0),right=pcm.getChannelData(1)
+ const [left,right]=channels(pcm)
  const sample=x=>Math.min(32767,Math.max(-32768,Math.round(x*32768)))
  const out=new Int16Array(wav,44)
  for(let i=0;i<frames;i++){out[2*i]=sample(left[i]);out[2*i+1]=sample(right[i])}
@@ -33,7 +37,6 @@ export async function recording(params){
  if(!demo)audio.src=await masterURL(embedded)
  const deck=$('deck'),listen=$('listen'),seek=$('seek')
  const volume=$('volume'),mute=$('mute')
- $('end').textContent=stamp(duration)
  function position(t){
   seek.style.setProperty('--fill',100*t/duration+'%')
   const label=stamp(t)
@@ -112,7 +115,14 @@ export async function recording(params){
  }
  audio.addEventListener('volumechange',showLevel)
  showLevel()
- const transport={demo,audio,beat:Math.max(0,+params.get('beat')||0),bpm:demo?108:tempo,energy:1,follow:1,
+ // Swap in an uploaded recording after loadSong has replaced the track.
+ function replace(url){
+  audio.pause();attempt++;message='';retry=false;shown=-1
+  if(audio.src.startsWith('blob:'))URL.revokeObjectURL(audio.src)
+  audio.src=url
+  sync()
+ }
+ const transport={demo,replace,audio,beat:Math.max(0,+params.get('beat')||0),bpm:demo?108:tempo,energy:1,follow:1,
   playing:demo&&!params.has('beat'),speed:1,
   get seconds(){return audio.currentTime},
   seek(t){audio.currentTime=Math.max(0,Math.min(t,duration))},
@@ -142,7 +152,7 @@ export async function recording(params){
   const p=transport.playing
   $('play').title=p?'Pause':'Play'
   $('play').setAttribute('aria-label',$('play').title)
-  listen.setAttribute('aria-label',(p?'Pause':'Play')+' Zoomba Lala')
+  listen.setAttribute('aria-label',(p?'Pause':'Play')+' '+track.title)
   listen.innerHTML='<svg viewBox="0 0 24 24"><path d="'+(p?'M6 5Q6 4 7 4H9.5Q10.5 4 10.5 5V19Q10.5 20 9.5 20H7Q6 20 6 19ZM13.5 5Q13.5 4 14.5 4H17Q18 4 18 5V19Q18 20 17 20H14.5Q13.5 20 13.5 19Z':'M6.5 5.2Q6.5 3.1 8.4 4.1L20 10.8Q21.9 12 20 13.2L8.4 19.9Q6.5 20.9 6.5 18.8Z')+'"/></svg>'
   wake()
  }
@@ -175,8 +185,12 @@ export async function recording(params){
  }
  wirePlay(listen)
  wirePlay($('play'))
- seek.max=duration
- seek.setAttribute('aria-valuetext','0:00 of '+stamp(duration))
+ onSong(()=>{
+  seek.max=duration;seek.setAttribute('aria-valuetext','0:00 of '+stamp(duration))
+  $('end').textContent=stamp(duration)
+  deck.querySelector('strong').textContent=track.title;deck.querySelector('strong').title=track.title
+  if(!demo)transport.bpm=tempo
+ })
  seek.oninput=()=>{position(+seek.value);transport.seek(+seek.value)}
  seek.onpointerdown=()=>dragging=true
  function release(){

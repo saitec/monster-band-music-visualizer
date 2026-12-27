@@ -2,6 +2,8 @@ import * as T from 'three/webgpu'
 import {uniformArray,instanceIndex,vertexStage} from 'three/tsl'
 import {mistMaterial,writeRay} from './laser-light.js'
 import {showAt,beamLevel} from './show.js'
+import {track} from './song.js'
+import {palettes,paletteAt} from './palette.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 const {sin,cos,PI,exp}=Math,tau=2*PI
 const clamp=x=>Math.min(1,Math.max(0,x))
@@ -112,12 +114,10 @@ function blockers(get){
 export function concert(scene,cam,get,{small,fixed}){
  const bodies=blockers(get)
  const group=stand(scene,'Dayglow stage',0,0,0)
- const fx={fog:1,lasers:1,dimming:1,group}
+ const fx={fog:1,lasers:1,dimming:1,punch:1,palette:-1,flash:0,group}
  const fogMaps=[cloud(75),cloud(654),cloud(297)]
  const {halo,ray}=lightTextures()
  const puffs=[],beams=[],lamps=[],banks=[]
- const cyan=[0x22dfff,0x52ffec,0x4cbaff,0x2deaff,0x47ffcc,0x2bddff]
- const pink=[0xff267f,0xff6396,0xff316c,0xff52c6,0xff3989,0xff6383]
  // Low sheets span the stage in world space, below the performers. The
  // two layers slide across one another under the individual rolling clouds.
  const floorMap=cloud(805,true,small)
@@ -145,17 +145,17 @@ export function concert(scene,cam,get,{small,fixed}){
   head.rotation.x=-.14
   box(head,44,31,41,10,trim,0,0,0)
   disc(head,13,6,brass,0,0,21).rotation.x=PI/2
-  disc(head,10,7,basic(tint),0,0,23).rotation.x=PI/2
+  const lens=basic(tint)
+  disc(head,10,7,lens,0,0,23).rotation.x=PI/2
   const start=head.localToWorld(new T.Vector3(0,0,27))
   const flare=mesh(group,plane,luminous(halo,tint))
   flare.position.copy(start)
   const pool=mesh(group,plane,luminous(halo,tint))
   pool.rotation.x=-PI/2;pool.scale.set(390,330,1)
   pool.position.set(start.x,1,start.z+22)
-  lamps.push({flare,pool})
+  lamps.push({flare,pool,lens,side})
   for(let j=0;j<6;j++){
    const o=mesh(group,plane,luminous(ray,tint))
-   o.material.color.setHex((side<0?cyan:pink)[j]).multiplyScalar(side<0?2:2.68)
    o.renderOrder=4
    beams.push({o,start,j,side,line:new T.Vector3()})
   }
@@ -186,7 +186,23 @@ export function concert(scene,cam,get,{small,fixed}){
   }
  }
  const line=new T.Vector3(),right=new T.Vector3(),forward=new T.Vector3(),basis=new T.Matrix4(),normal=new T.Vector3()
- let lastCue,rest,from
+ let lastCue,rest,from,shade=''
+ const hue=new T.Color(),other=new T.Color()
+ // Mix two palettes. Every lit surface reads its color from the beams.
+ function paint(a,b,u){
+  const key=a+' '+b+' '+u.toFixed(3)
+  if(key===shade)return
+  shade=key
+  const blend=(target,pick,gain=1)=>target.copy(hue.setHex(pick(palettes[a]))).lerp(other.setHex(pick(palettes[b])),u).multiplyScalar(gain)
+  for(const {o,j,side} of beams){
+   const i=side<0?0:1
+   blend(o.material.color,p=>p.rays[i][j],T.MathUtils.lerp(palettes[a].gain[i],palettes[b].gain[i],u))
+  }
+  for(const {flare,pool,lens,side} of lamps)for(const m of [flare.material,pool.material,lens])blend(m.color,p=>p.lamp[side<0?0:1])
+  for(const {obj,batch,side} of puffs)if(!batch)blend(obj.material.color,p=>p.mist[side<0?0:1])
+  for(const [i,bank] of banks.entries())blend(bank.layer.material.color,p=>p.mist[i<3?0:1])
+  layers.forEach((o,i)=>blend(o.material.color,p=>p.carpet[i]))
+ }
  // Blend the actual beam vectors rather than spinning through the long
  // accumulated phase when the song resumes after a long pause.
  fx.take=()=>{
@@ -213,12 +229,19 @@ export function concert(scene,cam,get,{small,fixed}){
   if(!waiting&&enter<1&&from){
    for(const key of ['fog','pairs','speed','dim'])cue[key]=T.MathUtils.lerp(from[key],cue[key],enter)
   }
+  const look=fx.palette>=0?[fx.palette,fx.palette,0]:paletteAt(track.palettes,song?.t??t)
+  paint(...look)
+  const flash=fx.flash=waiting||!song?0:song.kick*track.reactive*fx.punch*enter
+  // Each kick lifts the house lights a touch out of the dark.
+  cue.dim*=1-.13*flash
   fx.cue=cue
   const drive=smooth(cue.speed,.22,2.05)
   const groove=sin(beat*tau-1.35)*.5+.5
   const pulse=waiting?.08+.05*sin(t*1.6):.42*groove+.58*(song?Math.max(song.pulse[2],song.pulse[3]):groove)
   let gain=waiting?T.MathUtils.lerp(rest?.gain??.46,.46,smooth(elapsed,0,.85)):.57+.61*drive+.27*pulse
   if(!waiting&&enter<1&&from)gain=T.MathUtils.lerp(from.gain,gain,enter)
+  // Sit slightly lower between kicks so that the beat reads clearly.
+  if(song&&!waiting)gain*=1-.24*track.reactive*Math.min(1,fx.punch)+.82*flash
   fx.gain=gain
   if(!waiting)lastCue={...cue,gain}
   // The drifting plumes carry on from their waiting positions.
@@ -232,7 +255,7 @@ export function concert(scene,cam,get,{small,fixed}){
   })
   for(const {flare,pool} of lamps){
    flare.quaternion.copy(cam.quaternion)
-   flare.scale.setScalar(128+25*pulse)
+   flare.scale.setScalar(128+25*pulse+58*flash)
    flare.material.opacity=1.33*power
    pool.material.opacity=1.24*power
   }
@@ -267,7 +290,7 @@ export function concert(scene,cam,get,{small,fixed}){
    normal.crossVectors(right,line).normalize()
    basis.makeBasis(right,line,normal)
    o.quaternion.setFromRotationMatrix(basis)
-   o.scale.set((j<2?51:67)+8*drive,length,1)
+   o.scale.set((j<2?51:67)+8*drive+17*flash,length,1)
    o.material.opacity=beamLevel(cue.pairs,j)*power*(j<2?.98:1.05)
    o.visible=o.material.opacity>.001
    writeRay(index,start,line,length,o)

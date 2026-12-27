@@ -1,8 +1,9 @@
-import {duration,songFrame} from './song.js'
+import {duration,songFrame,onSong} from './song.js'
 
 // Smooth the actual mouth poses, including the entrance and exit of each
 // backing part. Symmetric weights keep vowels centered on their cues.
-const rate=50, n=Math.ceil(duration*rate)+1
+const rate=50
+let n
 function soften(values,seconds){
  const sigma=seconds*rate,r=Math.ceil(3*sigma)
  const weights=Array.from({length:2*r+1},(_,j)=>Math.exp(-.5*((j-r)/sigma)**2))
@@ -14,6 +15,7 @@ function soften(values,seconds){
  })
 }
 function prepare(){
+ n=Math.ceil(duration*rate)+1
  const poses=Array.from({length:4},()=>({jaw:new Float32Array(n),width:new Float32Array(n)}))
  for(let i=0;i<n;i++){
   const s=songFrame(i/rate)
@@ -31,7 +33,8 @@ function prepare(){
  }
  return poses
 }
-const poses=prepare()
+let poses
+onSong((_,same)=>{if(!same)poses=prepare()})
 function curve(samples,x){
  const i=Math.floor(x),u=x-i
  const a=samples[Math.max(0,i-1)],b=samples[i],c=samples[Math.min(n-1,i+1)],d=samples[Math.min(n-1,i+2)]

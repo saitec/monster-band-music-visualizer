@@ -1,5 +1,5 @@
 import {Object3D,Vector3,Vector4} from 'three/webgpu'
-import {emphasis,songFrame,duration} from './song.js'
+import {emphasis,songFrame,duration,onSong} from './song.js'
 import {zones,followersFor,applyTrim,addLock} from './follow.js'
 import {groove,sway} from './groove.js'
 
@@ -58,6 +58,7 @@ function trackBounce(path,j,dt,tracks){
  }
 }
 let songCache
+onSong((_,same)=>{if(!same)songCache=null})
 function songMotion(){
  if(!songCache)songCache=simulate(0,true)
  return songCache

@@ -75,7 +75,7 @@ body.entering #deck,body.entering #desk{opacity:0;visibility:hidden;pointer-even
 #listen svg{width:22px;fill:currentColor}
 #listen:hover{transform:scale(1.055)}
 #listen:active,#mute:active{transform:scale(.94)}
-#track{width:106px;min-width:0}
+#track{width:128px;min-width:0}
 #deck strong,#section{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #deck strong{font-size:14px;font-weight:650;letter-spacing:-.025em}
 #section{font-size:11px;color:#ffffffcf;margin-top:2px;font-weight:500}
@@ -239,6 +239,34 @@ body.entering #deck,body.entering #desk{opacity:0;visibility:hidden;pointer-even
 <output id="levelText" for="volume">50%</output>
 </div>
 </div>
+<div id="maker" hidden>
+ <input type="file" id="songFile" accept="audio/*,video/mp4,video/quicktime,.mp3,.wav,.m4a,.flac,.ogg" hidden>
+ <div id="makerStatus" role="status" hidden></div>
+ <section id="makePanel" aria-label="Make a video" hidden>
+  <header><h1>Make a video</h1><button id="makeClose" aria-label="Close" title="Close (Esc)"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
+  <div id="options">
+   <div id="formatRow" data-choice="format" role="group" aria-label="Shape"></div>
+   <h2>Length</h2>
+   <div class="segments" data-choice="length" role="group" aria-label="Length"><button value="15">15 s</button><button value="30">30 s</button><button value="60">60 s</button><button value="full">Full song</button></div>
+   <div id="startRow"><h2>Start from</h2>
+   <div class="segments" data-choice="from" role="group" aria-label="Start from"><button value="best">Biggest moment</button><button value="here">Current position</button></div></div>
+   <h2>Frames per second</h2>
+   <div class="segments" data-choice="fps" role="group" aria-label="Frames per second"><button value="30">30</button><button value="60">60</button></div>
+   <p id="makeRange"></p>
+   <button class="main" id="render">Make video</button>
+   <button class="plain" id="recut" hidden>Try a new edit</button>
+  </div>
+  <div id="working" hidden><div id="workText" role="status">0%</div><div id="workTrack"><div id="workBar"></div></div>
+   <p>Every frame is drawn at full quality, so this can run slower than the song. Keep this tab open.</p><button class="plain" id="stop">Stop</button></div>
+  <div id="result" hidden><video id="resultVideo" controls playsinline loop></video><p id="resultNote"></p>
+   <a class="main" id="save-video">Save video</a><button class="plain" id="again">Make another</button></div>
+ </section>
+ <div id="launch">
+  <button id="useSong"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.6"/><circle cx="17.5" cy="16" r="2.6"/></svg>Use your song</button>
+  <button id="makeVideo" aria-expanded="false" aria-controls="makePanel"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><rect x="2.5" y="5.5" width="13.5" height="13" rx="3"/><path d="m16 10 5.5-3v10L16 14Z"/></svg>Make video</button>
+ </div>
+</div>
+<div id="drop" hidden>Drop your song on the stage</div>
 <div id="desk" hidden>
 <button id="toggle" aria-expanded="false" aria-controls="mix"><svg class="ic tune" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2.5"/><circle cx="15" cy="17" r="2.5"/></svg><span>Session</span></button>
 <section id="mix" aria-label="Session" hidden>
@@ -275,6 +303,7 @@ body.entering #deck,body.entering #desk{opacity:0;visibility:hidden;pointer-even
     <div id="surface"></div>
     <h2 class="divider">Stage effects</h2>
     <div id="atmosphere"></div>
+    <label id="colourRow"><span>Colors</span><select id="colours"><option value="-1">Follow the song</option></select></label>
    </div>
   </div>
   <div id="stagePanel" role="tabpanel" aria-labelledby="tab-stagePanel" hidden>

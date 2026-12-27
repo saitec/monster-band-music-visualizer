@@ -25,7 +25,7 @@ export function frameBudget(renderer,quality,coats,params){
   count=late=work=0
  }
  function resize(){
-  const width=Math.max(innerWidth,1),height=Math.max(innerHeight,1)
+  const width=Math.max(renderer.domElement?.clientWidth||innerWidth,1),height=Math.max(renderer.domElement?.clientHeight||innerHeight,1)
   const ratio=Math.min(devicePixelRatio,small?1.5:1.6,(small?1350:1850)/Math.max(width,height),
    small?Math.sqrt(690000/(width*height)):Infinity)
   renderer.setDrawingBufferSize(width,height,ratio*scales[quality.level])
@@ -62,7 +62,12 @@ export function frameBudget(renderer,quality,coats,params){
   }
   reset(now)
  }
- return {resize,sample}
+ // Exact pixels and the whole coat for an exported frame.
+ function capture(width,height){
+  renderer.setDrawingBufferSize(width,height,1)
+  for(const {hair,count} of ranges)hair.setDrawRange(0,count)
+ }
+ return {resize,sample,capture}
 }
 
 // Optional on-device readout. Count rendered frames, including the cost

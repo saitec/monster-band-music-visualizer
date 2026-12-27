@@ -3,6 +3,7 @@ import keys from './faces/Keys.webp?inline'
 import bass from './faces/Bass.webp?inline'
 import drums from './faces/Drums.webp?inline'
 import {parts} from './performance.js'
+import {palettes} from './palette.js'
 import {Vector3} from 'three/webgpu'
 const $=id=>document.getElementById(id)
 export function controls({rig,transport,view,renderer,glow,grain,dust,contacts,params,stageFX}){
@@ -76,7 +77,7 @@ export function controls({rig,transport,view,renderer,glow,grain,dust,contacts,p
   }
  }
  $('resetMix').onclick=()=>resetGroup('transport')
- $('resetFX').onclick=()=>resetGroup('fx')
+ $('resetFX').onclick=()=>{resetGroup('fx');$('colours').value='-1';stageFX.palette=-1}
  const slider=(id,text,object,key,min,max,step=1,callback)=>{
   const row=document.createElement('label')
   row.className='slider'
@@ -108,6 +109,9 @@ export function controls({rig,transport,view,renderer,glow,grain,dust,contacts,p
  slider('atmosphere','Dimming',stageFX,'dimming',0,1,.05)
  slider('atmosphere','Fog',stageFX,'fog',0,1.6,.05)
  slider('atmosphere','Lasers',stageFX,'lasers',0,1.6,.05)
+ slider('atmosphere','Beat flash',stageFX,'punch',0,1.6,.05)
+ palettes.forEach((p,i)=>$('colours').add(new Option(p.name,i)))
+ $('colours').onchange=()=>{stageFX.palette=+$('colours').value}
  function camera(i){
   if(view.waiting)view.inspect=Math.max(0,i)
   view.mode=i
@@ -167,8 +171,8 @@ export function controls({rig,transport,view,renderer,glow,grain,dust,contacts,p
  }
  window.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&!mix.hidden){setOpen(false,true);return}
-  if(e.metaKey||e.ctrlKey||e.altKey||e.target.matches('input,select'))return
-  if(e.key.toLowerCase()==='h'){if(!mix.hidden)setOpen(false);desk.hidden=!desk.hidden;transport.deck.hidden=transport.demo||desk.hidden;wake()}
+  if(e.metaKey||e.ctrlKey||e.altKey||e.target.matches('input,select')||document.body.classList.contains('exporting'))return
+  if(e.key.toLowerCase()==='h'){if(!mix.hidden)setOpen(false);desk.hidden=!desk.hidden;$('maker').hidden=desk.hidden;transport.deck.hidden=transport.demo||desk.hidden;wake()}
   if(e.code==='Space'&&(!e.target.matches('button')||!e.target.matches(':focus-visible'))){e.preventDefault();$('play').click()}
   if(/^[0-4]$/.test(e.key))camera(e.key==='0'?-1:+e.key)
   if(e.key.toLowerCase()==='w')camera(0)

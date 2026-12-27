@@ -14,4 +14,4 @@ python score.py
 
 The activities are ordered vocals, keyboards, bass and drums. The keyboard track follows non-bass accompaniment including the short melodic stabs. Drum rows contain time in seconds, strike target index and strength. Bass rows contain time, string, fret and finger. Keyboard rows contain time, center key and a three-bit fingering mask.
 
-Separation and onset detection are estimates. A new separation can yield slightly different results. The song-specific section times, vowels, responses and breaks are authored in score.py and src/song.js. Changing recordings also requires remapping those cues.
+Separation and onset detection are estimates. A new separation can yield slightly different results. The song-specific section times, vowels, responses and breaks are authored in score.py and src/song.js. Those cues now live in src/demo.js. To play another recording, use the in-page analyser in src/analysis instead.
